@@ -1,0 +1,6 @@
+{
+  "name": "Customer Ledger Studio",
+  "description": "Transform SAP ledger exports into simplified, customer-ready account statements with balances, recent transactions, and PDF/Excel sharing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

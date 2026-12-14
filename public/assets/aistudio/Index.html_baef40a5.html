@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Customer Ledger Cleaner</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root{--ink:#172033;--muted:#667085;--line:#e5e9f0;--bg:#f5f7fb;--blue:#2457d6;--blue2:#eaf0ff;--green:#087443;--red:#b42318}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Arial;color:var(--ink)}
+header{background:#111c35;color:white;padding:24px max(24px,calc((100% - 1180px)/2));}
+header .eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#a9bbef;font-weight:700}
+header h1{margin:5px 0;font-size:25px}header p{margin:0;color:#c6cee0}
+main{max-width:1180px;margin:24px auto;padding:0 20px 48px}
+.grid{display:grid;grid-template-columns:340px 1fr;gap:18px;align-items:start}
+.panel{background:white;border:1px solid var(--line);border-radius:13px;padding:18px;box-shadow:0 2px 8px #15264a08}
+.panel h2{font-size:16px;margin:0 0 14px}.panel h3{font-size:13px;margin:18px 0 8px}
+.drop{border:1.5px dashed #9eafd1;border-radius:10px;background:#f8faff;padding:24px 14px;text-align:center;cursor:pointer}
+.drop:hover{border-color:var(--blue);background:#f1f5ff}.drop strong{display:block;margin:8px 0 3px}.drop small{color:var(--muted)}
+input[type=file]{display:none}input[type=text],textarea,select{width:100%;border:1px solid #d6dce7;border-radius:8px;padding:9px 10px;font:inherit;color:var(--ink);background:white}
+textarea{min-height:68px;resize:vertical}.field{margin:10px 0}.field label{display:block;font-size:12px;font-weight:650;margin-bottom:5px}
+.hint{font-size:11px;color:var(--muted);margin-top:4px}.check{display:flex;gap:8px;align-items:flex-start;margin:9px 0;color:#344054}.check input{margin-top:3px}
+button{border:0;border-radius:8px;padding:10px 14px;font:inherit;font-weight:650;cursor:pointer}
+.primary{background:var(--blue);color:white}.primary:disabled{opacity:.45;cursor:not-allowed}.secondary{background:#eef2f8;color:#344054}.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.status{padding:10px;border-radius:8px;background:#f2f4f7;color:#475467;font-size:12px;margin-top:12px}
+.status.ok{background:#ecfdf3;color:var(--green)}.status.err{background:#fef3f2;color:var(--red)}
+.right{min-width:0}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.stat{background:white;border:1px solid var(--line);border-radius:11px;padding:13px}.stat small{color:var(--muted);display:block}.stat strong{font-size:22px;display:block;margin-top:3px}
+.toolbar{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+.toolbar h2{margin:0;font-size:16px}.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:9px;max-height:490px}
+table{border-collapse:collapse;width:100%;font-size:12px;white-space:nowrap;background:white}
+th,td{padding:9px 10px;border-bottom:1px solid #edf0f5;text-align:left}th{position:sticky;top:0;background:#f8f9fc;z-index:1;color:#475467;font-weight:700}
+.pill{display:inline-block;border-radius:20px;padding:2px 8px;background:#edf2ff;color:#284db0;font-size:11px;font-weight:650}
+.muted{color:var(--muted)}.empty{padding:42px 15px;text-align:center;color:var(--muted)}
+details{border-top:1px solid var(--line);margin-top:16px;padding-top:12px}summary{font-weight:650;cursor:pointer}
+.rulegrid{display:grid;grid-template-columns:70px 90px 1fr;gap:6px;margin:7px 0}.rulegrid input{padding:7px;font-size:12px}
+footer{color:var(--muted);font-size:11px;text-align:center;margin-top:20px}
+@media(max-width:850px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<header><div class="eyebrow">Finance operations · Excel utility</div><h1>Customer Ledger Cleaner</h1><p>Prepare a customer-facing ledger from an SAP export — locally in your browser.</p></header>
+<main>
+<div class="grid">
+<section class="panel">
+<h2>1. Upload SAP ledger</h2>
+<label class="drop" for="file"><span style="font-size:25px">⇧</span><strong>Choose an Excel file</strong><small>Drag-and-drop is supported · .xlsx / .xls</small></label>
+<input id="file" type="file" accept=".xlsx,.xls,.xlsm">
+<div id="fileInfo" class="status">No file uploaded yet.</div>
+<div class="field"><label for="sheet">Worksheet</label><select id="sheet" disabled><option>Upload a workbook first</option></select></div>
+<h3>2. Cleaning instructions</h3>
+<div class="check"><input type="checkbox" id="excludeMatching" checked><label for="excludeMatching">Exclude internal “MATCHING RULES” rows</label></div>
+<div class="field"><label for="excludeText">Also exclude rows when Reference contains</label><textarea id="excludeText" placeholder="One phrase per line, e.g.&#10;INTERNAL CLEARING&#10;DO NOT SHARE"></textarea><div class="hint">Leave blank if no additional exclusions are required. Matching is case-insensitive.</div></div>
+<div class="check"><input type="checkbox" id="addClass" checked><label for="addClass">Add a “Customer-facing Classification” column</label></div>
+<div class="check"><input type="checkbox" id="dropBlank" ><label for="dropBlank">Remove rows with blank Journal Entry Type</label></div>
+<div class="field"><label for="keepCols">Columns to include in customer export</label><select id="keepCols" multiple size="6" disabled></select><div class="hint">All columns are selected by default. Use Ctrl/Cmd to select multiple columns. The classification column is added separately.</div></div>
+<details>
+<summary>Journal entry classification rules</summary>
+<p class="hint">These are the supplied rules. You can edit the classification label for each rule. The code and amount condition are fixed here.</p>
+<div id="rules"></div>
+</details>
+<div class="btnrow"><button class="primary" id="process" disabled>Apply changes</button><button class="secondary" id="reset">Reset options</button></div>
+<div class="btnrow"><button class="primary" id="download" disabled>Download customer ledger (.xlsx)</button></div>
+<div id="actionStatus" class="status">Upload a ledger to begin.</div>
+</section>
+<section class="right">
+<div class="stats">
+<div class="stat"><small>Original rows</small><strong id="nOriginal">—</strong></div>
+<div class="stat"><small>Customer rows</small><strong id="nKept">—</strong></div>
+<div class="stat"><small>Rows excluded</small><strong id="nRemoved">—</strong></div>
+<div class="stat"><small>Needs review</small><strong id="nReview">—</strong></div>
+</div>
+<div class="panel">
+<div class="toolbar"><h2>3. Review customer ledger</h2><span class="pill" id="previewTag">Awaiting upload</span></div>
+<div id="preview" class="empty">Upload your SAP Excel file. The cleaned preview will appear here before you export it.</div>
+</div>
+<div class="panel" style="margin-top:14px">
+<h2>How this version handles the SAP file</h2>
+<ul class="muted" style="padding-left:18px;margin-bottom:0">
+<li>Uses the “Journal Entry Type” and “Amount (CoCode Crcy)” columns for classification.</li>
+<li>For ZR and RV, the sign of the amount determines the classification.</li>
+<li>Removes rows whose Reference contains “MATCHING RULES” when that option is selected.</li>
+<li>Does not perform matching, clearing, allocation or reconciliation between entries.</li>
+<li>Preserves source columns and values unless you choose a smaller export column set.</li>
+</ul>
+</div>
+</section>
+</div>
+<footer>Files are processed in this browser session. The workbook is not uploaded to a server by this page. Keep the original SAP export for your records.</footer>
+</main>
+<script>
+let workbook=null, sourceRows=[], headers=[], cleanedRows=[], filename="Customer_Ledger";
+const rules=[
+ {code:"RB",condition:"Any",label:"Invoice"},
+ {code:"ZR",condition:"Amount < 0",label:"Payment"},
+ {code:"ZR",condition:"Amount > 0",label:"Payment Reversal"},
+ {code:"DG",condition:"Any",label:"Credit Note"},
+ {code:"RV",condition:"Amount > 0",label:"Invoice"},
+ {code:"RV",condition:"Amount < 0",label:"Credit Note"},
+ {code:"DZ",condition:"Any",label:"Residual Balance"},
+ {code:"SA",condition:"Any",label:"Residual Balance"},
+ {code:"UE",condition:"Any",label:"Syspro Balance"},
+ {code:"AB",condition:"Any",label:"Invoice Reversal"}
+];
+const $=id=>document.getElementById(id);
+function renderRules(){ $("rules").innerHTML=rules.map((r,i)=>`<div class="rulegrid"><input value="${r.code}" disabled aria-label="Journal code"><input value="${r.condition}" disabled aria-label="Condition"><input data-rule="${i}" value="${r.label}" aria-label="Classification label"></div>`).join("");}
+renderRules();
+function norm(v){return String(v??"").trim().toUpperCase()}
+function classify(row){
+ const type=norm(row["Journal Entry Type"]), amount=Number(row["Amount (CoCode Crcy)"]);
+ for(let i=0;i<rules.length;i++){
+  const r=rules[i]; if(type!==r.code) continue;
+  if(r.condition==="Any" || (r.condition==="Amount < 0" && amount<0) || (r.condition==="Amount > 0" && amount>0)){
+   const edited=document.querySelector(`[data-rule="${i}"]`);
+   return edited ? edited.value.trim() : r.label;
+  }
+ }
+ return "";
+}
+function setStatus(msg,kind=""){ $("actionStatus").textContent=msg;$("actionStatus").className="status "+kind;}
+$("file").addEventListener("change",async e=>{
+ const f=e.target.files[0]; if(!f)return;
+ if(!window.XLSX){setStatus("Excel reader library did not load. Check your internet connection and refresh the page.","err");return;}
+ try{
+  filename=f.name.replace(/\.[^.]+$/,"");
+  const data=await f.arrayBuffer();workbook=XLSX.read(data,{type:"array",cellDates:true});
+  $("sheet").innerHTML=workbook.SheetNames.map((s,i)=>`<option value="${i}">${s}</option>`).join("");
+  $("sheet").disabled=false;loadSheet(0);
+  $("fileInfo").textContent=`Loaded: ${f.name} · ${f.size.toLocaleString()} bytes`;
+  $("fileInfo").className="status ok";$("process").disabled=false;setStatus("Workbook loaded. Review the cleaning instructions and apply changes.","ok");
+ }catch(err){setStatus("Could not read this workbook: "+err.message,"err");}
+});
+$("sheet").addEventListener("change",e=>loadSheet(Number(e.target.value)));
+function loadSheet(index){
+ const ws=workbook.Sheets[workbook.SheetNames[index]];
+ const matrix=XLSX.utils.sheet_to_json(ws,{header:1,defval:"",raw:true});
+ const headerIndex=matrix.findIndex(row=>row.some(v=>norm(v)==="JOURNAL ENTRY TYPE")&&row.some(v=>norm(v)==="AMOUNT (COCODE CRCY)"));
+ if(headerIndex<0){headers=[];sourceRows=[];setStatus("Could not find the SAP header row. Expected “Journal Entry Type” and “Amount (CoCode Crcy)”.","err");return;}
+ headers=matrix[headerIndex].map((v,i)=>String(v||`Column ${i+1}`).trim());
+ sourceRows=matrix.slice(headerIndex+1).filter(row=>row.some(v=>v!==""&&v!==null&&v!==undefined)).map(row=>Object.fromEntries(headers.map((h,i)=>[h,row[i]??""])));
+ const sel=$("keepCols");sel.innerHTML=headers.map((h,i)=>`<option value="${i}" selected>${h}</option>`).join("");sel.disabled=false;
+ $("nOriginal").textContent=sourceRows.length;$("nKept").textContent="—";$("nRemoved").textContent="—";$("nReview").textContent="—";
+ $("preview").className="empty";$("preview").textContent=`${sourceRows.length} data rows found. Click “Apply changes” to generate the customer-facing preview.`;
+ $("previewTag").textContent="Ready to process";$("download").disabled=true;
+}
+function processLedger(){
+ if(!sourceRows.length)return;
+ const extra=$("excludeText").value.split(/\n/).map(x=>x.trim()).filter(Boolean).map(norm);
+ const keep=[],removed=[];
+ sourceRows.forEach(row=>{
+  const ref=norm(row["Reference"]);
+  const match=$("excludeMatching").checked && ref.includes("MATCHING RULES");
+  const custom=extra.some(term=>ref.includes(term));
+  const blank=$("dropBlank").checked&&!norm(row["Journal Entry Type"]);
+  if(match||custom||blank)removed.push(row);else keep.push(row);
+ });
+ const selected=[...$("keepCols").selectedOptions].map(o=>headers[Number(o.value)]);
+ cleanedRows=keep.map(row=>{
+  const out={};selected.forEach(h=>out[h]=row[h]);
+  if($("addClass").checked)out["Customer-facing Classification"]=classify(row);
+  return out;
+ });
+ const review=cleanedRows.filter(r=>!r["Customer-facing Classification"]&&$("addClass").checked).length;
+ $("nOriginal").textContent=sourceRows.length;$("nKept").textContent=cleanedRows.length;$("nRemoved").textContent=removed.length;$("nReview").textContent=review;
+ $("previewTag").textContent="Preview · "+cleanedRows.length+" rows";
+ renderPreview(cleanedRows);
+ $("download").disabled=cleanedRows.length===0;
+ setStatus(`Processed ${sourceRows.length} rows: ${cleanedRows.length} retained and ${removed.length} excluded.${review?` ${review} rows need classification review.`:""}`,"ok");
+}
+function fmt(v){
+ if(v instanceof Date)return v.toLocaleDateString("en-IN");
+ if(typeof v==="number")return Number.isInteger(v)?v:v.toLocaleString("en-IN",{maximumFractionDigits:2});
+ return String(v??"");
+}
+function renderPreview(rows){
+ if(!rows.length){$("preview").className="empty";$("preview").textContent="No rows remain after applying the selected rules.";return;}
+ const cols=Object.keys(rows[0]),sample=rows.slice(0,100);
+ $("preview").className="tablewrap";
+ $("preview").innerHTML=`<table><thead><tr>${cols.map(c=>`<th>${escapeHtml(c)}</th>`).join("")}</tr></thead><tbody>${sample.map(row=>`<tr>${cols.map(c=>`<td>${c==="Customer-facing Classification"&&row[c]?`<span class="pill">${escapeHtml(fmt(row[c]))}</span>`:escapeHtml(fmt(row[c]))}</td>`).join("")}</tr>`).join("")}</tbody></table>${rows.length>100?`<div class="hint" style="padding:9px">Showing first 100 of ${rows.length} rows. All rows will be included in the export.</div>`:""}`;
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+$("process").addEventListener("click",processLedger);
+$("download").addEventListener("click",()=>{
+ if(!cleanedRows.length)return;
+ const ws=XLSX.utils.json_to_sheet(cleanedRows);
+ ws["!cols"]=Object.keys(cleanedRows[0]).map(k=>({wch:Math.min(34,Math.max(12,k.length+2))}));
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Customer Ledger");
+ XLSX.writeFile(wb,`${filename}_Customer_Ready.xlsx`);
+});
+$("reset").addEventListener("click",()=>{
+ $("excludeMatching").checked=true;$("excludeText").value="";$("addClass").checked=true;$("dropBlank").checked=false;
+ rules.forEach((r,i)=>{const el=document.querySelector(`[data-rule="${i}"]`);if(el)el.value=r.label;});
+ if(headers.length){[...$("keepCols").options].forEach(o=>o.selected=true);processLedger();}
+});
+</script>
+</body></html>
