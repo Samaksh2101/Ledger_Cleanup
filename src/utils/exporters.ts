@@ -1,5 +1,3 @@
-import { jsPDF } from 'jspdf';
-import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 import type {
   FilteredStatementView,
@@ -40,12 +38,17 @@ function balanceStatusLabel(closingBalance: number): string {
   return 'Account Settled';
 }
 
-export function downloadPdfStatement(
+export async function downloadPdfStatement(
   view: FilteredStatementView,
   profile: StatementProfile,
   baseFilename: string,
   windowLabel: string
-): void {
+): Promise<void> {
+  const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ]);
+
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',

@@ -44,7 +44,10 @@ function loadSavedCompanyPrefs(): Partial<StatementProfile> {
   try {
     const raw = localStorage.getItem(PREFS_STORAGE_KEY);
     if (!raw) return {};
-    return JSON.parse(raw) as Partial<StatementProfile>;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object'
+      ? (parsed as Partial<StatementProfile>)
+      : {};
   } catch {
     return {};
   }
@@ -262,10 +265,18 @@ export default function App() {
   const baseFileSlug = fileName.replace(/\.[^.]+$/, '') || 'Customer_Ledger';
   const windowLabel = WINDOW_LABELS[timeWindow];
 
-  const handleDownloadPdf = () => {
+  const handleDownloadPdf = async () => {
     if (!statementView) return;
-    downloadPdfStatement(statementView, profile, baseFileSlug, windowLabel);
-    showToast('Downloaded PDF customer statement');
+    try {
+      await downloadPdfStatement(statementView, profile, baseFileSlug, windowLabel);
+      showToast('Downloaded PDF customer statement');
+    } catch (err) {
+      showToast(
+        err instanceof Error
+          ? `PDF export failed: ${err.message}`
+          : 'Could not generate PDF statement'
+      );
+    }
   };
 
   const handleDownloadExcel = () => {
