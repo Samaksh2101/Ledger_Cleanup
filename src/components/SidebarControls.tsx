@@ -281,7 +281,7 @@ export const SidebarControls: React.FC<SidebarControlsProps> = ({
               onChange={(e) =>
                 onProfileChange({ ...profile, companyName: e.target.value })
               }
-              placeholder="e.g. Meridian Industrial Supply"
+              placeholder="e.g. Anheuser Busch InBev India Limited"
               className="w-full h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none"
             />
           </div>

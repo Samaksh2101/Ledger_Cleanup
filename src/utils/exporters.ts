@@ -66,19 +66,16 @@ export async function downloadPdfStatement(
   doc.setFillColor(15, 23, 42); // Slate 900
   doc.rect(0, 0, pageWidth, 34, 'F');
 
+  const headerCompany = profile.companyName.trim() || 'Account Statement';
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(16);
-  doc.text(profile.companyName.trim() || 'Account Statement', marginX, 14);
+  doc.setFontSize(headerCompany.length > 26 ? 13.5 : 16);
+  doc.text(headerCompany, marginX, 14);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
   doc.setTextColor(203, 213, 225);
-  doc.text(
-    profile.companyContact.trim() || 'Simplified Customer Account Statement',
-    marginX,
-    21
-  );
+  doc.text('Simplified Customer Account Statement', marginX, 21);
 
   // Right side of header band
   doc.setTextColor(255, 255, 255);

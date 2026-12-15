@@ -92,10 +92,21 @@ export default function App() {
   });
 
   // Statement profile
+  const defaultCompanyName = 'Anheuser Busch InBev India Limited';
+  const initialCompanyName =
+    !savedPrefs.companyName ||
+    savedPrefs.companyName === 'Meridian Industrial Supply'
+      ? defaultCompanyName
+      : savedPrefs.companyName;
+  const initialCompanyContact =
+    !savedPrefs.companyContact ||
+    savedPrefs.companyContact === 'accounts@meridian-supply.com'
+      ? ''
+      : savedPrefs.companyContact;
+
   const [profile, setProfile] = useState<StatementProfile>({
-    companyName: savedPrefs.companyName ?? 'Meridian Industrial Supply',
-    companyContact:
-      savedPrefs.companyContact ?? 'accounts@meridian-supply.com',
+    companyName: initialCompanyName,
+    companyContact: initialCompanyContact,
     customerName: '',
     customerAccount: '',
     currencyCode: savedPrefs.currencyCode ?? 'INR',
